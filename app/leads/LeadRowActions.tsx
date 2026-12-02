@@ -8,10 +8,13 @@ export function LeadRowActions({
   leadId,
   phone,
   email,
+  messageStage = "initial",
 }: {
   leadId: string;
   phone?: string | null;
   email?: string | null;
+  /** AI draft stage: initial on fresh leads, follow_up_1 on the follow-ups page */
+  messageStage?: "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
 }) {
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,11 +26,11 @@ export function LeadRowActions({
   const phoneTrim = (phone || "").trim();
   const emailTrim = (email || "").trim();
 
-  const generateInitial = async (): Promise<string | null> => {
+  const generateDraft = async (): Promise<string | null> => {
     const res = await fetch("/api/generate-message", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lead_id: leadId, stage: "initial" }),
+      body: JSON.stringify({ lead_id: leadId, stage: messageStage }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -47,7 +50,6 @@ export function LeadRowActions({
     setError(null);
     setPreparing(true);
 
-    // Open blank tab immediately so popup blockers don't kill it after await
     const chatWindow = window.open("about:blank", "_blank");
     if (chatWindow) {
       chatWindow.opener = null;
@@ -57,7 +59,7 @@ export function LeadRowActions({
     }
 
     try {
-      const draft = await generateInitial();
+      const draft = await generateDraft();
       if (!draft) {
         chatWindow?.close();
         return;
@@ -94,7 +96,7 @@ export function LeadRowActions({
     setPreparing(true);
 
     try {
-      const draft = await generateInitial();
+      const draft = await generateDraft();
       if (!draft) return;
 
       const subject = "Quick intro — Larkspur";
@@ -117,7 +119,7 @@ export function LeadRowActions({
             onClick={openWhatsApp}
             disabled={preparing}
             className="px-2.5 py-1 text-xs font-medium rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
-            title="Generate initial message and open WhatsApp"
+            title="Generate message and open WhatsApp"
           >
             {preparing ? "…" : "WhatsApp"}
           </button>

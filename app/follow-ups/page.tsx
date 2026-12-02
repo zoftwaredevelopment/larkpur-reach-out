@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { MarkFollowedUpButton } from "./MarkFollowedUpButton";
+import { LeadRowActions } from "@/app/leads/LeadRowActions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,11 @@ const stageColors: Record<string, string> = {
   disqualified: "bg-red-100 text-red-800",
   unreachable: "bg-orange-100 text-orange-800",
 };
+
+function firstRel<T>(rel: T | T[] | null | undefined): T | null {
+  if (rel == null) return null;
+  return Array.isArray(rel) ? rel[0] ?? null : rel;
+}
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
@@ -38,14 +44,13 @@ export default async function FollowUpsPage() {
     redirect("/login");
   }
 
-  // End of today — only due / overdue follow-ups (not "scheduled in 7 days")
   const endOfToday = new Date();
   endOfToday.setHours(23, 59, 59, 999);
 
   const { data: leads } = await supabase
     .from("larkspur_leads")
     .select(
-      "id, stage, next_follow_up_at, last_contacted_at, larkspur_companies(name, industry, city), larkspur_contacts(name, role)"
+      "id, stage, next_follow_up_at, last_contacted_at, larkspur_companies(name, industry, city, phone), larkspur_contacts(name, role, phone, email)"
     )
     .neq("stage", "disqualified")
     .neq("stage", "client")
@@ -65,9 +70,20 @@ export default async function FollowUpsPage() {
             {rows.length} lead{rows.length === 1 ? "" : "s"} due now (7+ days since last send)
           </p>
         </div>
-        <Link href="/leads" className="text-blue-600 hover:text-blue-800 font-medium">
-          ← Back to Leads
-        </Link>
+        <div className="flex flex-wrap gap-3 items-center">
+          <Link
+            href="/companies-to-approve"
+            className="text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+          >
+            Triage new companies
+          </Link>
+          <Link href="/settings" className="text-sm text-green-700 hover:text-green-900 font-medium">
+            Run ingestion
+          </Link>
+          <Link href="/leads" className="text-blue-600 hover:text-blue-800 font-medium">
+            ← Back to Leads
+          </Link>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -76,14 +92,25 @@ export default async function FollowUpsPage() {
           <p className="text-sm text-gray-500 mb-4">
             Leads reappear here 7 days after you last sent or logged outreach.
           </p>
-          <Link href="/leads" className="text-blue-600 hover:text-blue-800 font-medium">
-            View Leads →
-          </Link>
+          <div className="flex flex-wrap gap-4 justify-center">
+            <Link href="/leads" className="text-blue-600 hover:text-blue-800 font-medium">
+              View Leads →
+            </Link>
+            <Link
+              href="/companies-to-approve"
+              className="text-indigo-600 hover:text-indigo-800 font-medium"
+            >
+              Approve triage →
+            </Link>
+            <Link href="/settings" className="text-green-700 hover:text-green-900 font-medium">
+              Run ingestion →
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="bg-white rounded-lg shadow">
           <div className="overflow-x-auto">
-            <table className="min-w-[900px] w-full text-left">
+            <table className="min-w-[1000px] w-full text-left">
               <thead>
                 <tr className="bg-gray-50 border-b">
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Company</th>
@@ -92,61 +119,64 @@ export default async function FollowUpsPage() {
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">City</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Stage</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Due</th>
+                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Outreach</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase text-right">
                     Actions
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {rows.map((lead: any) => (
-                  <tr key={lead.id} className="hover:bg-amber-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Link
-                        href={`/leads/${lead.id}`}
-                        className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                      >
-                        {lead.larkspur_companies?.name || "—"}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">
-                        {lead.larkspur_contacts?.name || "—"}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {lead.larkspur_contacts?.role || "—"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {lead.larkspur_companies?.industry || "—"}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {lead.larkspur_companies?.city || "—"}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                          stageColors[lead.stage] || "bg-gray-100 text-gray-800"
-                        }`}
-                      >
-                        {lead.stage}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {formatDate(lead.next_follow_up_at)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-2">
+                {rows.map((lead: any) => {
+                  const company = firstRel(lead.larkspur_companies);
+                  const contact = firstRel(lead.larkspur_contacts);
+                  const phone = contact?.phone || company?.phone || null;
+                  const email = contact?.email || null;
+                  return (
+                    <tr key={lead.id} className="hover:bg-amber-50">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <Link
                           href={`/leads/${lead.id}`}
-                          className="inline-flex px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700"
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
                         >
-                          Open lead
+                          {company?.name || "—"}
                         </Link>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{contact?.name || "—"}</div>
+                        <div className="text-sm text-gray-500">{contact?.role || "—"}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                        {company?.industry || "—"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                        {company?.city || "—"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            stageColors[lead.stage] || "bg-gray-100 text-gray-800"
+                          }`}
+                        >
+                          {lead.stage === "meeting" ? "met" : lead.stage}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-amber-800 font-medium">
+                        {formatDate(lead.next_follow_up_at)}
+                      </td>
+                      <td className="px-6 py-4 align-top">
+                        <LeadRowActions
+                          leadId={lead.id}
+                          phone={phone}
+                          email={email}
+                          messageStage="follow_up_1"
+                        />
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right">
                         <MarkFollowedUpButton leadId={lead.id} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
