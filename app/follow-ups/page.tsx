@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { MarkFollowedUpButton } from "./MarkFollowedUpButton";
 import { LeadRowActions } from "@/app/leads/LeadRowActions";
+import { FollowUpTemplateBox } from "./FollowUpTemplateBox";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,8 @@ export default async function FollowUpsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Follow-ups Needed</h1>
           <p className="text-gray-600 mt-1">
-            {rows.length} lead{rows.length === 1 ? "" : "s"} due now (7+ days since last send)
+            {rows.length} lead{rows.length === 1 ? "" : "s"} due now (7+ days since last
+            send)
           </p>
         </div>
         <div className="flex flex-wrap gap-3 items-center">
@@ -85,6 +87,8 @@ export default async function FollowUpsPage() {
           </Link>
         </div>
       </div>
+
+      <FollowUpTemplateBox />
 
       {rows.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
@@ -113,13 +117,21 @@ export default async function FollowUpsPage() {
             <table className="min-w-[1000px] w-full text-left">
               <thead>
                 <tr className="bg-gray-50 border-b">
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Company</th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Contact</th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Industry</th>
+                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">
+                    Company
+                  </th>
+                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">
+                    Contact
+                  </th>
+                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">
+                    Industry
+                  </th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">City</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Stage</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Due</th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Outreach</th>
+                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">
+                    Outreach
+                  </th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase text-right">
                     Actions
                   </th>
@@ -168,7 +180,7 @@ export default async function FollowUpsPage() {
                           leadId={lead.id}
                           phone={phone}
                           email={email}
-                          messageStage="follow_up_1"
+                          useFollowUpTemplate
                         />
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
