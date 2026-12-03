@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
+import Link from "next/link";
 import { buildWhatsAppUrl } from "@/lib/messaging/whatsapp";
+import { buildOutreachEmailSubject } from "@/lib/messaging/emailSubject";
 import { SendConfirmBar } from "./SendConfirmBar";
 import { readFollowUpTemplate } from "@/app/follow-ups/followUpTemplate";
 
@@ -9,15 +11,17 @@ export function LeadRowActions({
   leadId,
   phone,
   email,
+  companyName,
+  contactName,
   messageStage = "initial",
   useFollowUpTemplate = false,
 }: {
   leadId: string;
   phone?: string | null;
   email?: string | null;
-  /** AI draft stage when not using the sticky follow-up template */
+  companyName?: string | null;
+  contactName?: string | null;
   messageStage?: "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
-  /** When true, use the pasted weekly message from /follow-ups (localStorage) */
   useFollowUpTemplate?: boolean;
 }) {
   const [preparing, setPreparing] = useState(false);
@@ -79,19 +83,19 @@ export function LeadRowActions({
         return;
       }
 
-      const url = buildWhatsAppUrl(phoneTrim, draft);
-      if (!url) {
+      const chatUrl = buildWhatsAppUrl(phoneTrim, draft);
+      if (!chatUrl) {
         chatWindow?.close();
-        setError("Phone cannot be used in wa.me");
+        setError("This phone number cannot be used in a wa.me link.");
         return;
       }
 
       setPending({ channel: "whatsapp", text: draft });
 
       if (chatWindow && !chatWindow.closed) {
-        chatWindow.location.href = url;
+        chatWindow.location.href = chatUrl;
       } else {
-        window.open(url, "_blank", "noopener,noreferrer");
+        window.open(chatUrl, "_blank", "noopener,noreferrer");
       }
     } catch (err: any) {
       chatWindow?.close();
@@ -113,9 +117,12 @@ export function LeadRowActions({
       const draft = await generateDraft();
       if (!draft) return;
 
-      const subject = useFollowUpTemplate
-        ? "Quick follow-up — Larkspur"
-        : "Quick intro — Larkspur";
+      const subject = buildOutreachEmailSubject({
+        companyName,
+        contactName,
+        stage: messageStage,
+        isFollowUpTemplate: useFollowUpTemplate,
+      });
       const href = `mailto:${encodeURIComponent(emailTrim)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(draft)}`;
       setPending({ channel: "email", text: draft });
       window.location.href = href;
@@ -127,7 +134,7 @@ export function LeadRowActions({
   };
 
   return (
-    <div className="space-y-2 min-w-[140px]" onClick={(e) => e.stopPropagation()}>
+    <div className="space-y-2 min-w-[160px]" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2">
         {phoneTrim ? (
           <button
@@ -160,7 +167,15 @@ export function LeadRowActions({
           >
             Email
           </button>
-        ) : null}
+        ) : (
+          <Link
+            href={`/leads/${leadId}`}
+            className="px-2.5 py-1 text-xs font-medium rounded border border-purple-200 text-purple-700 hover:bg-purple-50"
+            title="No email on file — open lead to add one from their website"
+          >
+            Add email
+          </Link>
+        )}
       </div>
       {error && <p className="text-xs text-red-600 max-w-[220px]">{error}</p>}
       {pending && (
