@@ -128,13 +128,15 @@ export async function runIngestion(): Promise<IngestSummary[]> {
     let error: string | null = null;
 
     try {
-      const searchTerms = search.industry
-        ? INDUSTRY_SEARCH_TERMS[search.industry]
-        : search.keywords;
+      const location = search.city || "Lagos";
+      const terms =
+        search.keywords && search.keywords.length > 0
+          ? search.keywords
+          : search.industry
+            ? INDUSTRY_SEARCH_TERMS[search.industry] || [search.industry]
+            : ["company"];
 
-      const location = search.city || "Lagos, Nigeria";
-
-      for (const term of searchTerms) {
+      for (const term of terms) {
         const places = await searchGooglePlaces(term, location, apiKey);
         fetched += places.length;
 
@@ -175,11 +177,27 @@ export async function runIngestion(): Promise<IngestSummary[]> {
   return summaries;
 }
 
+const SKIP_INDUSTRIES: Industry[] = ["recruitment", "oil_gas", "blue_collar"];
+
+function looksLikeRecruitmentFirm(name: string): boolean {
+  return /recruit|staffing|manpower|headhunt|executive\s*search|talent\s*(agency|solutions|partners|search)|hr\s*(consult|solutions)|placement|personnel/i.test(
+    name,
+  );
+}
+
 async function upsertCompany(
   supabase: ReturnType<typeof createAdminClient>,
   place: GooglePlaceResult,
   industry: Industry | null,
 ): Promise<"inserted" | "duplicate" | "failed"> {
+  // Never ingest competitors / excluded verticals as leads
+  if (industry && SKIP_INDUSTRIES.includes(industry)) {
+    return "duplicate";
+  }
+  if (looksLikeRecruitmentFirm(place.name)) {
+    return "duplicate";
+  }
+
   const normalizedName = normalizeCompanyName(place.name);
 
   // Check if company already exists (including disapproved ones — prevents duplicates)
@@ -209,15 +227,29 @@ async function upsertCompany(
     notes: null,
   };
 
-  const { error: insertError } = await supabase
+  const { data: created, error: insertError } = await supabase
     .from("larkspur_companies")
-    .insert(row);
+    .insert(row)
+    .select("id")
+    .single();
 
-  if (insertError) {
-    console.error(`Failed to insert company ${place.name}:`, insertError.message);
+  if (insertError || !created?.id) {
+    console.error(`Failed to insert company ${place.name}:`, insertError?.message);
     return "failed";
   }
 
-  // Leave new companies in triage; the approval flow creates their leads.
+  // Direct to pipeline — no triage step
+  const { error: leadError } = await supabase.from("larkspur_leads").insert({
+    company_id: created.id,
+    stage: "prospect",
+    source: "google_places",
+  });
+
+  if (leadError) {
+    console.error(`Company inserted but lead failed for ${place.name}:`, leadError.message);
+    // Company exists; next ingest will treat as duplicate. Count as failed so it's visible.
+    return "failed";
+  }
+
   return "inserted";
 }

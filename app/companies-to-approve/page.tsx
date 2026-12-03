@@ -1,14 +1,13 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-
-import { ApproveButton } from "./ApproveButton";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const TARGET_INDUSTRIES = ["sales", "marketing", "customer_service", "administration", "operations", "management"];
-const EXCLUDED_INDUSTRIES = ["oil_gas", "blue_collar"];
-
+/**
+ * Triage is retired: ingestion creates leads directly.
+ * This route one-shots any leftover companies without leads into the pipeline, then sends you to /leads.
+ */
 export default async function CompaniesToApprovePage() {
   const supabase = await createClient();
   const {
@@ -19,90 +18,36 @@ export default async function CompaniesToApprovePage() {
     redirect("/login");
   }
 
-  // Fetch companies that don't have a lead yet.
-  // Companies with leads are already approved and don't need triage.
-  // Disapproved companies are filtered out client-side (safe check for missing column).
-  const { data: allCompanies } = await supabase
+  const admin = createAdminClient();
+
+  const { data: allCompanies } = await admin
     .from("larkspur_companies")
-    .select("*, larkspur_leads(id)")
-    .order("created_at", { ascending: false });
+    .select("id, industry, disapproved_at, larkspur_leads(id)");
 
-  const unapprovedCompanies = allCompanies?.filter(
-    (c: any) =>
-      (!c.larkspur_leads || c.larkspur_leads.length === 0) &&
-      !c.disapproved_at &&
-      TARGET_INDUSTRIES.includes((c.industry || "").toLowerCase()) &&
-      !EXCLUDED_INDUSTRIES.includes((c.industry || "").toLowerCase())
-  ) || [];
+  const pendingIds = (allCompanies || [])
+    .filter((c: any) => {
+      if (c.disapproved_at) return false;
+      if ((c.industry || "").toLowerCase() === "recruitment") return false;
+      const leads = c.larkspur_leads;
+      const hasLead = Array.isArray(leads) ? leads.length > 0 : !!leads;
+      return !hasLead;
+    })
+    .map((c: any) => c.id as string);
 
-  return (
-    <div className="max-w-7xl mx-auto p-8">
-      <div className="mb-8 flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Companies to Approve</h1>
-          <p className="text-gray-600 mt-1">
-            Approve companies as leads to start outreach
-          </p>
-        </div>
-        <Link
-          href="/leads"
-          className="text-blue-600 hover:text-blue-800 font-medium"
-        >
-          ← View All Leads
-        </Link>
-      </div>
+  if (pendingIds.length > 0) {
+    // Insert in chunks to stay under payload limits
+    const chunk = 100;
+    for (let i = 0; i < pendingIds.length; i += chunk) {
+      const slice = pendingIds.slice(i, i + chunk);
+      await admin.from("larkspur_leads").insert(
+        slice.map((company_id) => ({
+          company_id,
+          stage: "prospect",
+          source: "auto_approve_backfill",
+        })),
+      );
+    }
+  }
 
-      {unapprovedCompanies.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-12 text-center">
-          <p className="text-gray-600 mb-4">All companies are already approved</p>
-          <Link
-            href="/leads"
-            className="text-blue-600 hover:text-blue-800 font-medium"
-          >
-            View All Leads →
-          </Link>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow">
-          <div className="p-6 border-b">
-            <h2 className="text-lg font-semibold">
-              {unapprovedCompanies.length} company{"s"} to approve
-            </h2>
-          </div>
-          <div className="divide-y">
-            {unapprovedCompanies.map((company: any) => (
-              <div key={company.id} className="p-6 hover:bg-gray-50">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      {company.name}
-                    </h3>
-                    <div className="mt-2 space-y-1 text-sm text-gray-600">
-                      <div>Industry: {company.industry || "Not specified"}</div>
-                      <div>Location: {company.city}, {company.state}</div>
-                      {company.phone && <div>Phone: {company.phone}</div>}
-                      {company.website && (
-                        <div>
-                          Website:{" "}
-                          <a
-                            href={company.website}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline"
-                          >
-                            {company.website}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <ApproveButton companyId={company.id} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  redirect("/leads");
 }
