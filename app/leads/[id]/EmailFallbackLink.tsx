@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
+import { buildOutreachEmailSubject } from "@/lib/messaging/emailSubject";
 
 interface EmailFallbackLinkProps {
   leadId: string;
@@ -9,6 +10,9 @@ interface EmailFallbackLinkProps {
   onGenerateMessage: () => Promise<string | null>;
   onOpen: (draft: string) => void;
   onError: (message: string | null) => void;
+  companyName?: string | null;
+  contactName?: string | null;
+  stage?: string;
 }
 
 export function EmailFallbackLink({
@@ -18,6 +22,9 @@ export function EmailFallbackLink({
   onGenerateMessage,
   onOpen,
   onError,
+  companyName,
+  contactName,
+  stage = "initial",
 }: EmailFallbackLinkProps) {
   const [preparing, setPreparing] = useState(false);
 
@@ -25,9 +32,15 @@ export function EmailFallbackLink({
     return <span className="text-gray-400">No email</span>;
   }
 
+  const subject = buildOutreachEmailSubject({
+    companyName,
+    contactName,
+    stage,
+  });
+
   const buildMailto = (body: string) =>
     `mailto:${email.trim()}?subject=${encodeURIComponent(
-      "Quick note"
+      subject
     )}&body=${encodeURIComponent(body)}`;
 
   const handleClick = async (event: MouseEvent<HTMLAnchorElement>) => {
@@ -54,7 +67,9 @@ export function EmailFallbackLink({
     }
   };
 
-  const href = message?.trim() ? buildMailto(message.trim()) : `mailto:${email.trim()}`;
+  const href = message?.trim()
+    ? buildMailto(message.trim())
+    : `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}`;
 
   return (
     <span className="inline-flex items-center gap-2">
