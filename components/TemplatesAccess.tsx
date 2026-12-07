@@ -20,7 +20,13 @@ export function TemplatesAccess({
       if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Prevent background scroll while modal is open
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [open, close]);
 
   const copyTemplate = async (tpl: ReplyTemplate) => {
@@ -63,32 +69,34 @@ export function TemplatesAccess({
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="templates-title"
         >
-          <div className="absolute inset-0 bg-black/40" onClick={close} aria-hidden />
-          <div className="relative z-10 w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-xl shadow-xl">
-            <div className="sticky top-0 bg-white border-b px-5 py-4 flex items-start justify-between gap-3 z-10">
-              <div>
+          <div className="absolute inset-0 bg-black/50" onClick={close} aria-hidden />
+
+          {/* Panel: flex column so header stays put and body scrolls fully */}
+          <div className="relative z-10 flex flex-col w-full max-w-2xl max-h-[min(92vh,880px)] bg-white rounded-xl shadow-2xl overflow-hidden">
+            <div className="shrink-0 bg-white border-b px-5 py-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <h2 id="templates-title" className="text-lg font-semibold text-gray-900">
                   Reply templates
                 </h2>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Click Copy or the message text — then paste into WhatsApp or email.
+                  Click Copy or the message — paste into WhatsApp or email.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={close}
-                className="text-gray-500 hover:text-gray-800 text-sm font-medium px-2 py-1"
+                className="shrink-0 text-gray-500 hover:text-gray-800 text-sm font-medium px-2 py-1 rounded hover:bg-gray-100"
               >
                 Close
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
               {REPLY_TEMPLATES.map((tpl) => {
                 const isCopied = copiedId === tpl.id;
                 return (
@@ -101,7 +109,7 @@ export function TemplatesAccess({
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="font-semibold text-gray-900">{tpl.title}</h3>
                         <p className="text-xs text-gray-500 mt-0.5">{tpl.trigger}</p>
                       </div>
@@ -121,12 +129,14 @@ export function TemplatesAccess({
                       type="button"
                       onClick={() => copyTemplate(tpl)}
                       title="Click to copy"
-                      className="w-full text-left text-sm text-gray-800 whitespace-pre-wrap font-sans bg-gray-50 hover:bg-indigo-50 rounded-md p-3 border border-gray-100 hover:border-indigo-200 cursor-pointer transition-colors"
+                      className="w-full text-left text-sm text-gray-800 whitespace-pre-wrap break-words font-sans bg-gray-50 hover:bg-indigo-50 rounded-md p-3 border border-gray-100 hover:border-indigo-200 cursor-pointer transition-colors"
                     >
                       {tpl.body}
                     </button>
                     <p className="text-[11px] text-gray-400 mt-1.5">
-                      {isCopied ? "Copied to clipboard — paste anywhere" : "Click the text or Copy"}
+                      {isCopied
+                        ? "Copied to clipboard — paste anywhere"
+                        : "Click the text or Copy"}
                     </p>
                   </div>
                 );
