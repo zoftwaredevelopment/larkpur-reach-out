@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { StageSelect } from "./StageSelect";
 import { LeadRowActions } from "./LeadRowActions";
+import { disqualifyUnreachableLeads } from "@/lib/leads/disqualifyUnreachable";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,9 @@ export default async function LeadsPage({
   if (!user) {
     redirect("/login");
   }
+
+  // Drop leads we cannot contact at all
+  await disqualifyUnreachableLeads();
 
   const params = await searchParams;
   const search = (params.search || "").toLowerCase();
