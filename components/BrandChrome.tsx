@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WORDMARK_DATA_URI } from "@/lib/brand/logoAssets";
 import { SignOutButton } from "@/components/SignOutButton";
+import { TemplatesAccess } from "@/components/TemplatesAccess";
 
 /**
  * Global brand shell — single official lockup (Larkspur + butterfly), not
@@ -39,6 +40,7 @@ export function BrandChrome() {
           >
             Calendar
           </Link>
+          <TemplatesAccess variant="header" />
           <Link
             href="/settings"
             className="px-2.5 py-1.5 rounded-md hover:bg-[#f3f4ff] transition-colors"
