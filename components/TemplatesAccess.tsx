@@ -7,7 +7,7 @@ import { REPLY_TEMPLATES, type ReplyTemplate } from "@/lib/templates/replyTempla
 export function TemplatesAccess({
   variant = "header",
 }: {
-  /** header = compact nav control; button = page action style */
+  /** header = compact nav control; button = full-width mobile drawer row */
   variant?: "header" | "button";
 }) {
   const [open, setOpen] = useState(false);
@@ -56,10 +56,11 @@ export function TemplatesAccess({
     }
   };
 
+  // Same visual weight as Leads / Settings — no filled chip
   const triggerClass =
     variant === "header"
       ? "px-2.5 py-1.5 rounded-md hover:bg-[#f3f4ff] transition-colors text-sm font-medium text-[#2d2f7f]"
-      : "px-4 py-2 bg-indigo-50 text-indigo-900 rounded hover:bg-indigo-100 text-sm font-medium border border-indigo-200";
+      : "w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#2d2f7f] hover:bg-[#f3f4ff] transition-colors";
 
   const modal =
     open && mounted
